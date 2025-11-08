@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Typing Trainer PRO — A→Z & Words</title>
+<style>
+  :root { --bg:#0b0f14; --fg:#e8f0ff; --accent:#00ffd5; --muted:#7c8aa0; --bad:#ff4d6d; --good:#6dff8b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,Segoe UI,Roboto,Arial; background:linear-gradient(180deg,#0b0f14,#0d1219); color:var(--fg); }
+  header { text-align:center; padding:18px 14px; border-bottom:1px solid #13202c; }
+  header h1 { margin:0; font-size:clamp(20px,4vw,28px); letter-spacing:.5px; }
+  main { max-width:1100px; margin:22px auto; padding:0 14px; }
+
+  .toolbar { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; align-items:center; margin-bottom:14px; }
+  select, input[type="number"] { padding:8px 10px; border-radius:10px; border:1px solid #223445; background:#0f1621; color:var(--fg); }
+  .btn { all:unset; background:var(--accent); color:#003b30; font-weight:800; padding:10px 14px; border-radius:10px; cursor:pointer; }
+  .btn.secondary { background:#1b2b3a; color:var(--fg); border:1px solid #234055; }
+  .btn:disabled { opacity:.6; cursor:not-allowed; }
+
+  .grid { display:grid; gap:16px; grid-template-columns:2fr 1fr; }
+  @media (max-width:900px){ .grid { grid-template-columns:1fr; } }
+
+  .card { background:#0f1621; border:1px solid #13202c; border-radius:16px; padding:14px; box-shadow:0 6px 18px rgba(0,0,0,.25); }
+  .muted { color:var(--muted); font-size:13px; }
+
+  .target { display:flex; align-items:center; justify-content:center; min-height:120px; border-radius:14px; background:#0a1220; border:1px dashed #1b2b3a; padding:18px; user-select:none; text-align:center; }
+  .big { font-size:64px; line-height:1; margin-top:6px; }
+  .subtitle { margin-top:4px; }
+
+  .letters { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:14px; }
+  .pill {
+    position:relative; padding:8px 12px; border-radius:12px; border:1px solid #1b2b3a; color:var(--muted);
+    transition:transform .12s ease, border-color .12s ease, background .12s ease, color .12s ease;
+  }
+  .pill.active { border-color:var(--accent); color:var(--accent); box-shadow:0 0 12px rgba(0,255,213,.25) inset; }
+  .pill.done  { border-color:#264d3b; background:#10231b; color:var(--good); }
+  .pill.wrong { border-color:#4a1e2a; background:#1a0f14; color:var(--bad); animation:shake .18s linear; }
+  @keyframes shake { 25%{transform:translateX(-2px)} 75%{transform:translateX(2px)} }
+  .badge {
+    position:absolute; top:-6px; right:-6px; min-width:18px; height:18px; padding:0 5px;
+    display:flex; align-items:center; justify-content:center;
+    border-radius:9px; font-size:11px; line-height:1; background:var(--bad); color:#fff;
+    border:1px solid #6a2234; transform:scale(.9);
+  }
+  .badge.hidden { display:none; }
+
+  .wordsWrap { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:14px; }
+  .word { padding:6px 10px; border-radius:10px; border:1px solid #1b2b3a; color:var(--muted); }
+  .word.active { border-color:var(--accent); color:var(--accent); box-shadow:0 0 12px rgba(0,255,213,.25) inset; }
+  .word.done { border-color:#264d3b; background:#10231b; color:var(--good); }
+
+  .trail { display:flex; flex-wrap:wrap; gap:6px; padding:10px; border-radius:12px; background:#0a1220; border:1px solid #13202c; min-height:46px; }
+  .tch { padding:6px 8px; border-radius:8px; border:1px solid #1b2b3a; }
+  .tch.ok { background:#10231b; color:var(--good); border-color:#264d3b; }
+  .tch.bad{ background:#1a0f14; color:var(--bad); border-color:#4a1e2a; }
+
+  .stats { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:8px; }
+  .stat { background:#0b1220; border:1px solid #13202c; border-radius:12px; padding:10px; text-align:center; }
+  .stat b { display:block; font-size:22px; margin-top:6px; }
+  .best { margin-top:10px; border-top:1px dashed #223445; padding-top:10px; }
+
+  .finished { color:var(--good); font-weight:700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Typing Trainer PRO</h1>
+  <p class="muted">Modes: A→Z or Random Words. Live WPM, personal best, error beeps, success chime.</p>
+</header>
+
+<main>
+  <div class="toolbar">
+    <label>Mode:
+      <select id="modeSel">
+        <option value="az">A → Z</option>
+        <option value="words">Random Words</option>
+      </select>
+    </label>
+    <label id="wordsCountWrap" style="display:none;">Words:
+      <input type="number" id="wordCount" min="5" max="40" value="10" />
+    </label>
+    <button class="btn" id="startBtn">Start</button>
+    <button class="btn secondary" id="resetBtn">Reset</button>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <div class="target" id="targetBox" aria-live="polite">
+        <div>
+          <div class="muted">Next</div>
+          <div id="big" class="big">A</div>
+          <div id="sub" class="subtitle muted"></div>
+        </div>
+      </div>
+
+      <!-- A→Z view -->
+      <div class="letters" id="lettersRow"></div>
+
+      <!-- Words view -->
+      <div class="wordsWrap" id="wordsRow" style="display:none;"></div>
+
+      <div class="muted" style="margin-top:10px;">Typed trail:</div>
+      <div id="trail" class="trail" aria-live="polite"></div>
+    </section>
+
+    <section class="card">
+      <h3 style="margin:0 0 6px;">Live Stats</h3>
+      <div class="stats">
+        <div class="stat"><span class="muted">Timer</span><b id="timeLive">0.000 s</b></div>
+        <div class="stat"><span class="muted">Progress</span><b id="progressLive">0 / 26</b></div>
+        <div class="stat"><span class="muted">Errors</span><b id="errorsLive">0</b></div>
+        <div class="stat"><span class="muted">Accuracy</span><b id="accLive">100%</b></div>
+        <div class="stat"><span class="muted">WPM (live)</span><b id="wpmLive">0</b></div>
+        <div class="stat"><span class="muted">Keystrokes/s</span><b id="kpsLive">0</b></div>
+      </div>
+
+      <div id="finalBox" class="muted" style="margin-top:12px;"></div>
+
+      <div class="best">
+        <div class="muted">Personal Best (per mode)</div>
+        <div id="bestBox">—</div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+(function(){
+  // ====== WORD BANK (small, clean) ======
+  const WORDS = [
+    "cat","sky","fast","power","level","sound","river","quick","happy","light",
+    "code","game","python","music","green","dream","focus","smart","timing","track",
+    "alpha","brave","charm","delta","eagle","fresh","glide","hover","ideal","jolly",
+    "kind","lunar","magic","nova","ocean","pixel","quiet","royal","solar","tiger",
+    "ultra","vivid","whale","xenon","young","zesty"
+  ];
+
+  // ====== DOM ======
+  const modeSel = document.getElementById('modeSel');
+  const wordsCountWrap = document.getElementById('wordsCountWrap');
+  const wordCount = document.getElementById('wordCount');
+
+  const startBtn = document.getElementById('startBtn');
+  const resetBtn = document.getElementById('resetBtn');
+
+  const lettersRow = document.getElementById('lettersRow');
+  const wordsRow = document.getElementById('wordsRow');
+
+  const targetBox = document.getElementById('targetBox');
+  const big = document.getElementById('big');
+  const sub = document.getElementById('sub');
+
+  const timeLive = document.getElementById('timeLive');
+  const progressLive = document.getElementById('progressLive');
+  const errorsLive = document.getElementById('errorsLive');
+  const accLive = document.getElementById('accLive');
+  const wpmLive = document.getElementById('wpmLive');
+  const kpsLive = document.getElementById('kpsLive');
+
+  const finalBox = document.getElementById('finalBox');
+  const bestBox = document.getElementById('bestBox');
+  const trail = document.getElementById('trail');
+
+  // ====== STATE ======
+  let mode = 'az';          // 'az' | 'words'
+  let seq = [];             // expected characters (lowercase); words → includes spaces
+  let visibleWords = [];    // words list (for words mode)
+  let idx = 0;              // current index in seq
+  let started = false;
+  let finished = false;
+  let startAt = 0;
+  let timer = null;
+  let totalErrors = 0;
+  let perLetterErrors = []; // only used in A→Z
+  let correctTyped = 0;     // count of correct keystrokes
+  let totalTyped = 0;       // correct + wrong (for accuracy)
+  let lastUpdate = 0;
+
+  // ====== UTIL ======
+  function fmt(ms){ return (ms/1000).toFixed(3) + ' s'; }
+
+  function randWords(n){
+    const out = [];
+    for(let i=0;i<n;i++){
+      out.push(WORDS[Math.floor(Math.random()*WORDS.length)]);
+    }
+    return out;
+  }
+
+  function saveBest(key, timeMs, acc){
+    const prev = JSON.parse(localStorage.getItem(key) || 'null');
+    const curr = { timeMs, acc, when: Date.now() };
+    // keep best by time (lower is better); tie-breaker by higher accuracy
+    if(!prev || timeMs < prev.timeMs || (timeMs === prev.timeMs && acc > prev.acc)){
+      localStorage.setItem(key, JSON.stringify(curr));
+      return curr;
+    }
+    return prev;
+  }
+
+  function loadBest(key){
+    return JSON.parse(localStorage.getItem(key) || 'null');
+  }
+
+  function bestKey(){
+    return mode === 'az' ? 'BEST_AZ' : `BEST_WORDS_${wordCount.value}`;
+  }
+
+  function renderBest(){
+    const b = loadBest(bestKey());
+    if(!b){ bestBox.textContent = 'No record yet — set your first PB!'; return; }
+    const d = new Date(b.when);
+    bestBox.innerHTML = `Best time: <b>${fmt(b.timeMs)}</b> &nbsp;|&nbsp; Accuracy: <b>${b.acc}%</b> &nbsp;|&nbsp; on ${d.toLocaleDateString()} ${d.toLocaleTimeString()}`;
+  }
+
+  // ====== SOUNDS ======
+  function beepError(){
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type='square'; o.frequency.value=320; g.gain.value=0.12;
+    o.connect(g); g.connect(ctx.destination); o.start();
+    setTimeout(()=>{ o.stop(); ctx.close(); },120);
+  }
+  function successChime(){
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const g = ctx.createGain(); g.gain.value = 0.08; g.connect(ctx.destination);
+    const freqs = [523.25,659.25,783.99,1046.5]; // C5 E5 G5 C6
+    const now = ctx.currentTime;
+    freqs.forEach((f,i)=>{
+      const o = ctx.createOscillator();
+      o.type='sine'; o.frequency.value=f;
+      o.connect(g);
+      o.start(now + i*0.07);
+      o.stop(now + i*0.07 + 0.18);
+    });
+    setTimeout(()=>ctx.close(), 600);
+  }
+
+  // ====== RENDER (A→Z) ======
+  function buildPills(){
+    lettersRow.innerHTML='';
+    perLetterErrors = new Array(seq.length).fill(0);
+    seq.forEach((ch, i)=>{
+      const pill = document.createElement('span');
+      pill.className = 'pill' + (i===0 ? ' active' : '');
+      pill.id = 'pill-'+i;
+      pill.textContent = ch === ' ' ? '␣' : ch;
+      const badge = document.createElement('span');
+      badge.className = 'badge hidden';
+      badge.id = 'badge-'+i;
+      badge.textContent = '0';
+      pill.appendChild(badge);
+      lettersRow.appendChild(pill);
+    });
+  }
+
+  function setActive(i){
+    seq.forEach((_,k)=>{
+      const p=document.getElementById('pill-'+k);
+      if(!p) return;
+      p.classList.remove('active','done','wrong');
+      if(k<i) p.classList.add('done');
+    });
+    const cur=document.getElementById('pill-'+i);
+    if(cur) cur.classList.add('active');
+  }
+
+  function markWrong(i){
+    const p = document.getElementById('pill-'+i);
+    const b = document.getElementById('badge-'+i);
+    if(p && b){
+      p.classList.add('wrong');
+      perLetterErrors[i]++; totalErrors++;
+      b.textContent=String(perLetterErrors[i]);
+      b.classList.toggle('hidden', perLetterErrors[i]===0);
+      setTimeout(()=>p.classList.remove('wrong'),180);
+    } else {
+      totalErrors++; // words mode has no per-letter pill
+    }
+    errorsLive.textContent = totalErrors;
+    beepError();
+    targetBox.animate([{transform:'scale(1)'},{transform:'scale(0.985)'},{transform:'scale(1)'}],{duration:150});
+  }
+
+  function pushTrail(ch, ok){
+    const s = document.createElement('span');
+    s.className = 'tch ' + (ok ? 'ok' : 'bad');
+    s.textContent = ch === ' ' ? '␣' : ch;
+    trail.appendChild(s);
+    if(trail.children.length>90) trail.removeChild(trail.firstChild);
+  }
+
+  // ====== RENDER (WORDS) ======
+  function renderWords(){
+    wordsRow.innerHTML='';
+    visibleWords.forEach((w,i)=>{
+      const sp = document.createElement('span');
+      sp.className = 'word' + (i===0 ? ' active' : '');
+      sp.id = 'word-'+i;
+      sp.textContent = w;
+      wordsRow.appendChild(sp);
+    });
+  }
+  function setActiveWordBySeqIndex(){
+    if(mode!=='words') return;
+    // figure which word we are on by counting spaces passed
+    const upto = seq.slice(0, idx).join('');
+    const passed = upto.split(' ').length - 1; // words completed
+    visibleWords.forEach((_,i)=>{
+      const el = document.getElementById('word-'+i);
+      el.classList.remove('active','done');
+      if(i < passed) el.classList.add('done');
+      else if(i === passed) el.classList.add('active');
+    });
+  }
+
+  // ====== FLOW ======
+  function resetAll(){
+    started=false; finished=false; idx=0; totalErrors=0; correctTyped=0; totalTyped=0;
+    startAt=0; clearInterval(timer); timer=null; lastUpdate=0;
+    trail.innerHTML=''; finalBox.textContent='';
+    timeLive.textContent='0.000 s'; progressLive.textContent='0 / 26'; errorsLive.textContent='0';
+    accLive.textContent='100%'; wpmLive.textContent='0'; kpsLive.textContent='0';
+    if(mode==='az'){
+      seq = Array.from({length:26}, (_,i)=>String.fromCharCode(97+i));
+      lettersRow.style.display='';
+      wordsRow.style.display='none';
+      buildPills(); setActive(0);
+      big.textContent = seq[0].toUpperCase();
+      sub.textContent = 'Type A to Z in order';
+      progressLive.textContent = `0 / ${seq.length}`;
+    } else {
+      const n = Math.max(5, Math.min(40, parseInt(wordCount.value)||10));
+      visibleWords = randWords(n);
+      seq = visibleWords.join(' ').split('').map(c=>c.toLowerCase());
+      lettersRow.style.display='none';
+      wordsRow.style.display='';
+      renderWords();
+      setActiveWordBySeqIndex();
+      big.textContent = visibleWords[0].toUpperCase();
+      sub.textContent = `Type ${n} words`;
+      progressLive.textContent = `0 / ${seq.length}`;
+    }
+    renderBest();
+    startBtn.disabled = false; startBtn.textContent='Start';
+  }
+
+  function start(){
+    if(started) return;
+    started = true; finished = false;
+    startAt = performance.now(); lastUpdate = startAt;
+    startBtn.disabled = true; startBtn.textContent='Running...';
+    timer = setInterval(()=>updateStats(performance.now()), 100);
+  }
+
+  function finish(){
+    if(finished) return;
+    finished = true; started = false; clearInterval(timer);
+    const total = performance.now() - startAt;
+    const acc = Math.max(0, Math.round(100 * correctTyped / Math.max(1,totalTyped)));
+    const avg = (total / seq.length).toFixed(2);
+    const wpm = Math.round((correctTyped/5) / (total/60000)); // chars→words per minute
+
+    finalBox.innerHTML =
+      `<div class="finished">Done! 🎉</div>
+       <div>Total time: <b>${fmt(total)}</b></div>
+       <div>Avg per char: <b>${avg} ms</b> | WPM: <b>${wpm}</b></div>
+       <div>Errors: <b>${totalErrors}</b> | Accuracy: <b>${acc}%</b></div>`;
+
+    // save personal best per mode
+    const saved = saveBest(bestKey(), total, acc);
+    renderBest();
+    successChime();
+    startBtn.disabled = false; startBtn.textContent='Start Again';
+  }
+
+  function updateStats(now){
+    const elapsed = started ? now - startAt : 0;
+    timeLive.textContent = fmt(elapsed);
+    progressLive.textContent = `${Math.min(idx, seq.length)} / ${seq.length}`;
+    const acc = Math.max(0, Math.round(100 * correctTyped / Math.max(1,totalTyped)));
+    accLive.textContent = acc + '%';
+
+    const minutes = elapsed / 60000;
+    const wpm = minutes > 0 ? Math.round((correctTyped/5) / minutes) : 0;
+    wpmLive.textContent = String(wpm);
+
+    const seconds = elapsed / 1000;
+    const kps = seconds > 0 ? (totalTyped / seconds).toFixed(2) : '0';
+    kpsLive.textContent = kps;
+  }
+
+  // ====== INPUT ======
+  window.addEventListener('keydown', (e)=>{
+    if(finished) return;
+    const key = e.key;
+    const k = key.length===1 ? key.toLowerCase() : key; // keep non-char names
+    if(!started){
+      // start only on first correct key to keep fairness
+      if(seq.length>0 && k === seq[0]) start();
+      else return; // ignore until correct starting key
+    }
+
+    // allow Escape to reset quickly
+    if(key === 'Escape'){ resetAll(); return; }
+
+    if(seq.length === 0) return;
+    if(k.length !== 1 || (k<'a' || k>'z') && k!==' ') return; // accept a-z and space only
+
+    const expected = seq[idx];
+    totalTyped++;
+
+    if(k === expected){
+      correctTyped++;
+      pushTrail(k, true);
+      idx++;
+      if(mode==='az'){
+        setActive(idx);
+        big.textContent = idx < seq.length ? seq[idx].toUpperCase() : '✓';
+      }else{
+        // words mode: update big to current/next word
+        setActiveWordBySeqIndex();
+        if(idx < seq.length){
+          // show current word (by remaining letters to next space)
+          const rem = seq.slice(idx).join('');
+          const nextWord = rem.split(' ')[0] || '';
+          big.textContent = nextWord.toUpperCase() || '✓';
+        } else {
+          big.textContent = '✓';
+        }
+      }
+      if(idx >= seq.length){ finish(); }
+    } else {
+      pushTrail(k, false);
+      markWrong(idx);
+    }
+    updateStats(performance.now());
+  });
+
+  // ====== EVENTS ======
+  startBtn.addEventListener('click', start);
+  resetBtn.addEventListener('click', resetAll);
+  modeSel.addEventListener('change', ()=>{
+    mode = modeSel.value;
+    wordsCountWrap.style.display = mode==='words' ? '' : 'none';
+    resetAll();
+  });
+  wordCount.addEventListener('change', ()=>{ if(mode==='words') resetAll(); });
+
+  // ====== INIT ======
+  resetAll();
+})();
+</script>
+</body>
+</html>
